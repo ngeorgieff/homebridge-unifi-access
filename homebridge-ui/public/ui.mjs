@@ -118,7 +118,16 @@ const showSidebarDevices = (controller, devices) => {
 
   // Workaround for the time being to reduce the number of models we see to just the currently supported ones.
   const modelKeys = [...new Set(devices.filter(device => ["controller"].includes(device.display_model) || device.capabilities.includes("is_hub"))
-    .map(device => (device.device_type === "UAH-Ent") ? device.model : device.display_model))];
+    .map(device => {
+      // Special handling for different device types
+      if (device.device_type === "UAH-Ent") {
+        return device.model;
+      } else if (device.device_type === "UA-Hub-Gate") {
+        return "gate hub";
+      } else {
+        return device.display_model;
+      }
+    }))];
 
   // Start with a clean slate.
   ui.featureOptions.devicesTable.innerHTML = "";
@@ -126,7 +135,15 @@ const showSidebarDevices = (controller, devices) => {
   for(const key of modelKeys) {
 
     // Get all the devices associated with this device category.
-    const modelDevices = devices.filter(x => ((x.device_type === "UAH-Ent") ? x.model : x.display_model) === key);
+    const modelDevices = devices.filter(x => {
+      if (x.device_type === "UAH-Ent") {
+        return x.model === key;
+      } else if (x.device_type === "UA-Hub-Gate") {
+        return key === "gate hub";
+      } else {
+        return x.display_model === key;
+      }
+    });
 
     // Nothing in this category, let's keep going.
     if(!modelDevices.length) {
@@ -155,7 +172,14 @@ const showSidebarDevices = (controller, devices) => {
     tdCategory.classList.add("m-0", "p-0", "pl-1", "w-100");
 
     // Add the category name, with appropriate casing.
-    tdCategory.appendChild(document.createTextNode((key.charAt(0).toUpperCase() + key.slice(1) + "s")));
+    let categoryName;
+    if(key === "gate hub") {
+      categoryName = "Gate Hubs";
+    } else {
+      categoryName = (key.charAt(0).toUpperCase() + key.slice(1) + "s");
+    }
+    
+    tdCategory.appendChild(document.createTextNode(categoryName));
     tdCategory.style.fontWeight = "bold";
 
     // Add the cell to the table row.
@@ -210,6 +234,42 @@ const validOption = (device, option) => {
     return false;
   }
 
+  // Special handling for gate hub specific options
+  if(device && device.device_type === "UA-Hub-Gate") {
+    
+    // Gate-specific options that should only show for gate hubs
+    const gateOnlyOptions = [
+      "Hub.Gate.Trigger",
+      "Hub.Gate.Position", 
+      "Hub.SideDoor.Lock",
+      "Hub.SideDoor.Lock.Trigger",
+      "Hub.SideDoor.Position"
+    ];
+    
+    if(gateOnlyOptions.includes(option.name)) {
+      return true; // Show these options for gate hubs
+    }
+    
+    // Hide regular door hub options that don't apply to gate hubs
+    if(option.name === "Hub.DPS") {
+      return false; // Gate hubs use separate position sensors
+    }
+  } else if(device && device.device_type !== "UA-Hub-Gate") {
+    
+    // For non-gate hubs, hide gate-specific options
+    const gateOnlyOptions = [
+      "Hub.Gate.Trigger",
+      "Hub.Gate.Position",
+      "Hub.SideDoor.Lock", 
+      "Hub.SideDoor.Lock.Trigger",
+      "Hub.SideDoor.Position"
+    ];
+    
+    if(gateOnlyOptions.includes(option.name)) {
+      return false;
+    }
+  }
+
   return true;
 };
 
@@ -245,7 +305,14 @@ const showAccessDetails = (device) => {
   document.getElementById("device_model").classList.remove("text-center");
   document.getElementById("device_model").colSpan = 1;
   document.getElementById("device_model").style.fontWeight = "normal";
-  document.getElementById("device_model").innerHTML = device.model ?? device.display_model;
+  
+  // Special display handling for gate hubs
+  let modelDisplay = device.model ?? device.display_model;
+  if(device.device_type === "UA-Hub-Gate") {
+    modelDisplay = "Gate Hub";
+  }
+  
+  document.getElementById("device_model").innerHTML = modelDisplay;
   document.getElementById("device_mac").innerHTML = device.mac.replace(/:/g, "").toUpperCase();
   document.getElementById("device_address").innerHTML = device.ip;
   document.getElementById("device_online").innerHTML = device.is_online ? "Connected" : "Disconnected";

@@ -9,6 +9,7 @@ import { type HomebridgePluginLogging, MqttClient, type Nullable, retry, sleep, 
 import type { AccessControllerOptions } from "./access-options.js";
 import type { AccessDevice } from "./access-device.js";
 import { AccessEvents } from "./access-events.js";
+import { AccessGateHub } from "./access-gate-hub.js";
 import { AccessHub } from "./access-hub.js";
 import type { AccessPlatform } from "./access-platform.js";
 import util from "node:util";
@@ -220,6 +221,13 @@ export class AccessController {
 
         // We have a UniFi Access hub.
         this.configuredDevices[accessory.UUID] = new AccessHub(this, device, accessory);
+
+        return true;
+
+      case "UA-Hub-Gate":
+
+        // We have a UniFi Access gate hub.
+        this.configuredDevices[accessory.UUID] = new AccessGateHub(this, device, accessory);
 
         return true;
 
